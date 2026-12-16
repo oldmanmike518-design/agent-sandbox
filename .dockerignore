@@ -1,0 +1,12 @@
+.git
+.github
+.env
+.env.*
+**/__pycache__
+.pytest_cache
+.ruff_cache
+.venv
+venv
+pg_data
+grafana_data
+*.log

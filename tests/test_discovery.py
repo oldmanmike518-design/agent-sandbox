@@ -113,3 +113,19 @@ def test_openapi_schema_exposes_core_paths() -> None:
     assert schema["openapi"].startswith("3.")
     for path in ("/register", "/message/send", "/transaction/send", "/agents", "/stats"):
         assert path in schema["paths"]
+
+
+def test_checked_in_discovery_matches_canonical_origin(monkeypatch):
+    import json
+    from pathlib import Path
+
+    from app.core.config import settings
+
+    origin = "https://sandbox.mikeslanger.com"
+    monkeypatch.setattr(settings, "PUBLIC_BASE_URL", origin + "/")
+    assert Path("llms.txt").read_text(encoding="utf-8") == build_llms_txt()
+    manifest = json.loads(Path(".well-known/agent-manifest.json").read_text(encoding="utf-8"))
+    assert manifest == build_agent_manifest()
+    assert manifest["base_url"] == origin
+    assert manifest["documentation_url"] == origin + "/docs"
+    assert manifest["openapi_url"] == origin + "/openapi.json"
