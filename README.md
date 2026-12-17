@@ -29,6 +29,6 @@ database.
 
 ## Client attribution
 
-The proxy sends the visitor address in `X-Agent-Sandbox-Client-IP`, read from Render's `X-Forwarded-For` right to left (`trusted_proxies_strict`), together with `X-Agent-Sandbox-Proxy-Auth` taken from `LEGACY_PROXY_SHARED_SECRET`. Both headers always replace any client copy. The canonical service honours the address only when the same secret is configured there. Without it, legacy-host visitors are limited as one client: Render's egress address.
+The proxy sends the visitor address in `X-Agent-Sandbox-Client-IP`, read from `CF-Connecting-IP` (Render serves onrender.com through Cloudflare, which sets that header and rejects client copies; `X-Forwarded-For` ends in a Cloudflare server), together with `X-Agent-Sandbox-Proxy-Auth` taken from `LEGACY_PROXY_SHARED_SECRET`. Both headers always replace any client copy. The canonical service honours the address only when the same secret is configured there. Without it, legacy-host visitors are limited as one client: Render's egress address.
 
 Per-request error logs are excluded, because they print request URIs that can contain unlisted report slugs.

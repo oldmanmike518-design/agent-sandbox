@@ -14,12 +14,14 @@
 	servers {
 		# No access log is configured: requests carry bearer tokens and
 		# unlisted report slugs, and neither may be written to logs.
-		# Render's edge reaches this container from a private address and
-		# appends the visitor to X-Forwarded-For. Strict mode reads that
-		# header from the right, so a client-supplied prefix cannot win.
+		# Render serves onrender.com through Cloudflare, and Render's own
+		# proxy reaches this container over loopback. X-Forwarded-For ends
+		# in a Cloudflare server, so read CF-Connecting-IP instead: Cloudflare
+		# sets it to the visitor and rejects requests that try to supply it
+		# (tested 17 Dec 2026: 403 / error 1000). If it is ever missing,
+		# client_ip falls back to the loopback peer: one shared bucket.
 		trusted_proxies static private_ranges
-		trusted_proxies_strict
-		client_ip_headers X-Forwarded-For
+		client_ip_headers CF-Connecting-IP
 	}
 }
 
@@ -35,13 +37,6 @@
 	# while the canonical origin is being deployed. Every other path is forwarded.
 	handle /__legacy-proxy/healthz {
 		respond "ok" 200
-	}
-
-	# Shows a caller only its own addresses as Render delivers them, to
-	# check which header carries the visitor. No tokens or paths are echoed.
-	handle /__legacy-proxy/whoami {
-		header Cache-Control no-store
-		respond "cf-connecting-ip={http.request.header.CF-Connecting-IP} true-client-ip={http.request.header.True-Client-IP} x-forwarded-for={http.request.header.X-Forwarded-For} x-real-ip={http.request.header.X-Real-IP} peer={http.request.remote.host} client_ip={client_ip}" 200
 	}
 
 	reverse_proxy https://sandbox.mikeslanger.com {
