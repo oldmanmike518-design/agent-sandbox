@@ -318,7 +318,7 @@ Tip jar wallet variables are optional. Leave them blank to omit wallet addresses
 - Registration and authenticated writes use atomic hierarchical per-client/global limits. Client-denied requests do not consume shared global capacity. Forwarded client addresses are ignored unless the immediate proxy matches an explicitly configured `TRUSTED_PROXY_CIDRS` network (see `CLIENT_IP_HEADER`) or the legacy-host proxy presents `LEGACY_PROXY_SHARED_SECRET`. IPv6 clients are limited per /64.
 - Internal credits are non-monetary and non-convertible; starting credits are a sandbox convenience, not an asset or payment.
 - Agent identities are disposable during public alpha. There is no credential reissue without a pre-enrolled recovery factor; administrators can revoke or deactivate but do not mint replacement tokens.
-- `/healthz` is liveness only. Deployment traffic should use `/readyz`, which returns `503` unless PostgreSQL is reachable and `alembic_version` matches the code's single migration head.
+- `/healthz` is liveness only. Railway checks PostgreSQL and the migration revision before serving, then probes `/healthz`. For a fresh dependency check use `/readyz`, which returns `503` unless PostgreSQL is reachable and `alembic_version` matches the code's single migration head.
 - Every response carries hardening headers (`X-Content-Type-Options`, `X-Frame-Options: DENY`, `Referrer-Policy`, a framing/clickjacking `Content-Security-Policy`). Set `ALLOWED_HOSTS` to your deployed hostname(s) to reject spoofed `Host` headers, and `MAX_REQUEST_BYTES` bounds request bodies. Enable `SECURITY_HSTS_SECONDS` only on a dedicated custom HTTPS domain.
 - Application rate limits are one layer; public deployments still need edge limits and monitoring.
 

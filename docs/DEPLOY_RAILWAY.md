@@ -1,6 +1,6 @@
 # Agent Sandbox on Railway
 
-Connect a Railway service to this repository at its root. The Dockerfile builds the image. The checked-in railway.json runs migrations and initializes the conformance agent once per deployment, then starts a single worker. Health checks use /readyz on the assigned port. Sleep is disabled. Keep a single replica in one region close to PostgreSQL. Process changes during a verification can invalidate observations.
+Connect a Railway service to this repository at its root. The Dockerfile builds the image. The checked-in railway.json runs migrations and initializes the conformance agent once per deployment, then starts a single worker. Railway and Docker probe /healthz on the assigned port. Sleep is disabled. Keep a single replica in one region close to PostgreSQL. Process changes during a verification can invalidate observations.
 
 ## Required configuration
 
@@ -13,6 +13,20 @@ Use Railway-managed variables. Never commit a populated environment file.
 - Client attribution: Railway's edge overwrites X-Real-IP with the client address. Set CLIENT_IP_HEADER to x-real-ip and TRUSTED_PROXY_CIDRS to the private range the edge connects from. GET /v1/client-attribution shows how the caller is attributed, the edge address it arrived from and whether that peer is trusted; it consumes no quota. Confirm that spoofed X-Real-IP and X-Forwarded-For headers do not change the result, and that unrelated clients receive different bucket tags.
 - The legacy-host proxy sends the visitor address in X-Agent-Sandbox-Client-IP, authenticated by X-Agent-Sandbox-Proxy-Auth. Set the same LEGACY_PROXY_SHARED_SECRET on both services, or leave it unset on both; without it, legacy-host visitors share the proxy's address for limits.
 - Git deployments supply RAILWAY_GIT_COMMIT_SHA. For other builds set GIT_COMMIT to the actual build revision.
+
+## Health checks
+
+[Railway continues probing live replicas](https://docs.railway.com/deployments/healthchecks#continuous-healthchecks).
+Keep the start command and health path together. `scripts/serve.sh` enables a
+90-second startup check before Uvicorn accepts traffic. It checks PostgreSQL
+and the Alembic revision. A mismatched revision fails startup. An unavailable
+database is retried within the startup budget. Keep this budget below the
+180-second platform timeout. Do not disable the check in deployment.
+
+After startup, `/healthz` checks the process without querying PostgreSQL.
+Use `/readyz` for explicit dependency checks. It returns 503 on database or
+schema failure. Frequent calls can keep Neon awake. Monitor database errors
+separately since a live process may have lost database connectivity.
 
 ## Release checks
 

@@ -78,6 +78,12 @@ class Settings(BaseSettings):
 
     CORS_ORIGINS: str = "*"
 
+    # Seconds to wait at process start for PostgreSQL and the current Alembic
+    # revision before serving. 0 skips the check. scripts/serve.sh enables it
+    # in deployments so the platform health check can use the database-free
+    # /healthz without letting an unready release receive traffic.
+    STARTUP_READINESS_TIMEOUT_SECONDS: float = Field(default=0, ge=0, le=600)
+
     # Host header allowlist (comma-separated). "*" allows any host. When a
     # specific list is set, loopback hosts are always appended so container and
     # local health probes are never rejected.
