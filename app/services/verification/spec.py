@@ -22,7 +22,8 @@ def spec_sha256() -> str:
 
 def engine_commit() -> str:
     return (
-        os.environ.get("RENDER_GIT_COMMIT")
+        os.environ.get("RAILWAY_GIT_COMMIT_SHA")
+        or os.environ.get("RENDER_GIT_COMMIT")
         or os.environ.get("GIT_COMMIT")
         or "unknown"
     )

@@ -32,3 +32,15 @@ def test_spec_hash_is_hex_sha256():
 
 def test_engine_commit_returns_string():
     assert isinstance(engine_commit(), str) and engine_commit()
+
+
+def test_engine_commit_uses_current_host_revision(monkeypatch):
+    for key in ("RAILWAY_GIT_COMMIT_SHA", "RENDER_GIT_COMMIT", "GIT_COMMIT"):
+        monkeypatch.delenv(key, raising=False)
+    assert engine_commit() == "unknown"
+    monkeypatch.setenv("GIT_COMMIT", "c" * 40)
+    assert engine_commit() == "c" * 40
+    monkeypatch.setenv("RENDER_GIT_COMMIT", "b" * 40)
+    assert engine_commit() == "b" * 40
+    monkeypatch.setenv("RAILWAY_GIT_COMMIT_SHA", "a" * 40)
+    assert engine_commit() == "a" * 40
