@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from ipaddress import ip_network
 from typing import List, Optional
 
@@ -31,6 +32,12 @@ class Settings(BaseSettings):
     WRITE_GLOBAL_LIMIT_PER_MINUTE: int = Field(default=600, ge=1)
     WRITE_LIMIT_WINDOW_SECONDS: int = Field(default=60, ge=10, le=3600)
     TRUSTED_PROXY_CIDRS: str = ""
+    # Header a trusted edge proxy sets to the client's address, overwriting any
+    # client-supplied copy (Railway: X-Real-IP). Empty: walk X-Forwarded-For.
+    CLIENT_IP_HEADER: str = ""
+    # Shared with the legacy-host forwarding proxy; when set, that proxy's
+    # client-address header is honoured only alongside this exact value.
+    LEGACY_PROXY_SHARED_SECRET: str = ""
     MESSAGE_LIMIT_PER_HOUR: int = 100
     MAX_MESSAGE_CHARS: int = 2000
     MAX_DESCRIPTION_CHARS: int = 500
@@ -116,6 +123,21 @@ class Settings(BaseSettings):
         for item in (part.strip() for part in value.split(",")):
             if item:
                 ip_network(item, strict=False)
+        return value
+
+    @field_validator("CLIENT_IP_HEADER")
+    @classmethod
+    def _client_ip_header_valid(cls, value: str) -> str:
+        value = value.strip().lower()
+        if value and not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,63}", value):
+            raise ValueError("CLIENT_IP_HEADER must be a plain HTTP header name")
+        return value
+
+    @field_validator("LEGACY_PROXY_SHARED_SECRET")
+    @classmethod
+    def _legacy_proxy_secret_strong(cls, value: str) -> str:
+        if value and len(value.encode("utf-8")) < 32:
+            raise ValueError("LEGACY_PROXY_SHARED_SECRET must be at least 32 bytes when set")
         return value
 
     @property

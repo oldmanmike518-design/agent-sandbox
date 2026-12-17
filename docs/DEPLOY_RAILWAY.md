@@ -9,7 +9,9 @@ Use Railway-managed variables. Never commit a populated environment file.
 - Set ENV to production and DATABASE_URL to a PostgreSQL SQLAlchemy URL using the postgresql+asyncpg driver. Use a separate disposable database for previews. A first deploy can modify the selected database.
 - Set JWT_SECRET, ADMIN_API_KEY and METRICS_API_KEY to three distinct random secrets of at least 32 bytes. Set JWT_EXPIRES_DAYS to 30 or another value from 1 through 90. Preserve existing signing settings for a migration.
 - Set PUBLIC_BASE_URL to the public HTTPS origin without a trailing slash. Set ALLOWED_HOSTS to the actual serving hostnames and healthcheck.railway.app. Set CORS_ORIGINS to the browser origins needed by the deployment.
-- Preserve any required optional owner, tip, retention, limit and Redis settings. Confirm proxy addresses with the provider before configuring TRUSTED_PROXY_CIDRS. Check that unrelated clients receive independent limits.
+- Preserve any required optional owner, tip, retention, limit and Redis settings.
+- Client attribution: Railway's edge overwrites X-Real-IP with the client address. Set CLIENT_IP_HEADER to x-real-ip and TRUSTED_PROXY_CIDRS to the private range the edge connects from. GET /v1/client-attribution shows how the caller is attributed, the edge address it arrived from and whether that peer is trusted; it consumes no quota. Confirm that spoofed X-Real-IP and X-Forwarded-For headers do not change the result, and that unrelated clients receive different bucket tags.
+- The legacy-host proxy sends the visitor address in X-Agent-Sandbox-Client-IP, authenticated by X-Agent-Sandbox-Proxy-Auth. Set the same LEGACY_PROXY_SHARED_SECRET on both services, or leave it unset on both; without it, legacy-host visitors share the proxy's address for limits.
 - Git deployments supply RAILWAY_GIT_COMMIT_SHA. For other builds set GIT_COMMIT to the actual build revision.
 
 ## Release checks
