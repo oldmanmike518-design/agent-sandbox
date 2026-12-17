@@ -18,6 +18,8 @@ Behaviour:
 - Refuses any request that already carries `X-Agent-Sandbox-Legacy-Proxy` with
   508, which stops a forwarding loop.
 - Writes no access log.
+- Answers `/__legacy-proxy/healthz` itself. Set it as the Render health check path
+  so the proxy can deploy before, and independently of, the canonical origin.
 
 Operating rules: keep Render auto-deploy off for this service and deploy a
 specific reviewed commit of this branch manually. To restore the original

@@ -21,6 +21,12 @@
 		close
 	}
 
+	# Render's health check is answered here, so this service stays healthy
+	# while the canonical origin is being deployed. Every other path is forwarded.
+	handle /__legacy-proxy/healthz {
+		respond "ok" 200
+	}
+
 	reverse_proxy https://sandbox.mikeslanger.com {
 		header_up Host sandbox.mikeslanger.com
 		header_up X-Agent-Sandbox-Legacy-Proxy 1
