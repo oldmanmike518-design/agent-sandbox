@@ -37,6 +37,13 @@
 		respond "ok" 200
 	}
 
+	# Shows a caller only its own addresses as Render delivers them, to
+	# check which header carries the visitor. No tokens or paths are echoed.
+	handle /__legacy-proxy/whoami {
+		header Cache-Control no-store
+		respond "cf-connecting-ip={http.request.header.CF-Connecting-IP} true-client-ip={http.request.header.True-Client-IP} x-forwarded-for={http.request.header.X-Forwarded-For} x-real-ip={http.request.header.X-Real-IP} peer={http.request.remote.host} client_ip={client_ip}" 200
+	}
+
 	reverse_proxy https://sandbox.mikeslanger.com {
 		header_up Host sandbox.mikeslanger.com
 		header_up X-Agent-Sandbox-Legacy-Proxy 1
