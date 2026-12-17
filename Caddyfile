@@ -1,0 +1,35 @@
+# Agent Sandbox legacy hostname compatibility proxy.
+# Serves agent-sandbox-xvx2.onrender.com by forwarding every request, unchanged,
+# to the canonical service. The destination is fixed here on purpose: it is not
+# configurable at runtime, so a variable change cannot point old clients elsewhere.
+{
+	admin off
+	auto_https off
+	persist_config off
+	servers {
+		# No access log is configured: requests carry bearer tokens and
+		# unlisted report slugs, and neither may be written to logs.
+		trusted_proxies static private_ranges
+	}
+}
+
+:{$PORT:10000} {
+	# Loop prevention: a request that already passed through this proxy must
+	# never be forwarded again.
+	@loop header X-Agent-Sandbox-Legacy-Proxy *
+	respond @loop "Proxy loop detected" 508 {
+		close
+	}
+
+	reverse_proxy https://sandbox.mikeslanger.com {
+		header_up Host sandbox.mikeslanger.com
+		header_up X-Agent-Sandbox-Legacy-Proxy 1
+		transport http {
+			tls_server_name sandbox.mikeslanger.com
+			dial_timeout 10s
+		}
+		# One attempt only. Writes are never replayed after a timeout or reset.
+		lb_retries 0
+		lb_try_duration 0
+	}
+}

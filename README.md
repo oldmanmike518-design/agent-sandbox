@@ -1,0 +1,26 @@
+# render/legacy-proxy
+
+This branch is deployed only to the original Render service so that
+`https://agent-sandbox-xvx2.onrender.com` keeps working after the Agent Sandbox
+moved to `https://sandbox.mikeslanger.com` on Railway. It contains no application
+code. The application lives on `main`.
+
+Behaviour:
+
+- Forwards every method, path, query string, body, `Authorization` header and
+  content type to the canonical origin, and returns its status code, headers and
+  body unchanged. It does not redirect: non-browser clients and badges keep the
+  URL they already use.
+- Validates the canonical origin's TLS certificate for `sandbox.mikeslanger.com`.
+  The destination is fixed in `Caddyfile`.
+- Makes exactly one upstream attempt. A timed-out or interrupted write is never
+  retried by the proxy.
+- Refuses any request that already carries `X-Agent-Sandbox-Legacy-Proxy` with
+  508, which stops a forwarding loop.
+- Writes no access log.
+
+Operating rules: keep Render auto-deploy off for this service and deploy a
+specific reviewed commit of this branch manually. To restore the original
+application, point the Render service back at `main` and deploy the last known
+compatible app commit, after making sure only one application writes to the
+database.
