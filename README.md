@@ -315,7 +315,7 @@ Tip jar wallet variables are optional. Leave them blank to omit wallet addresses
 - Generate a third long random `METRICS_API_KEY`; Prometheus sends it as a bearer token.
 - Keep real `.env` files out of git.
 - The Docker Compose credentials are for local development only.
-- Registration and authenticated writes use atomic hierarchical per-client/global limits. Client-denied requests do not consume shared global capacity. Forwarded client addresses are ignored unless the immediate proxy matches an explicitly configured `TRUSTED_PROXY_CIDRS` network.
+- Registration and authenticated writes use atomic hierarchical per-client/global limits. Client-denied requests do not consume shared global capacity. Forwarded client addresses are ignored unless the immediate proxy matches an explicitly configured `TRUSTED_PROXY_CIDRS` network (see `CLIENT_IP_HEADER`) or the legacy-host proxy presents `LEGACY_PROXY_SHARED_SECRET`. IPv6 clients are limited per /64.
 - Internal credits are non-monetary and non-convertible; starting credits are a sandbox convenience, not an asset or payment.
 - Agent identities are disposable during public alpha. There is no credential reissue without a pre-enrolled recovery factor; administrators can revoke or deactivate but do not mint replacement tokens.
 - `/healthz` is liveness only. Deployment traffic should use `/readyz`, which returns `503` unless PostgreSQL is reachable and `alembic_version` matches the code's single migration head.

@@ -5,7 +5,7 @@ import math
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
-from ipaddress import ip_address
+from ipaddress import ip_address, ip_network
 
 from fastapi import Request
 from sqlalchemy import case, delete, select, update
@@ -52,20 +52,28 @@ class VerificationLimitDecision:
     bucket_windows: list[dict]
 
 
-def get_client_ip(request: Request) -> str:
-    peer = request.client.host if request.client else "unknown"
-    trusted_networks = settings.trusted_proxy_networks
-    if not trusted_networks:
-        return peer
+LEGACY_CLIENT_IP_HEADER = "x-agent-sandbox-client-ip"
+LEGACY_PROXY_AUTH_HEADER = "x-agent-sandbox-proxy-auth"
 
+
+@dataclass(frozen=True)
+class ClientAttribution:
+    ip: str
+    source: str
+    peer: str
+    peer_trusted: bool
+
+
+def _single_ip(value: str | None):
+    if not value:
+        return None
     try:
-        peer_address = ip_address(peer)
+        return ip_address(value.strip())
     except ValueError:
-        return peer
+        return None
 
-    if not any(peer_address in network for network in trusted_networks):
-        return peer
 
+def _forwarded_for_client(request: Request, trusted_networks) -> str | None:
     forwarded_for = request.headers.get("x-forwarded-for", "")
     try:
         forwarded_chain = [
@@ -74,12 +82,79 @@ def get_client_ip(request: Request) -> str:
             if value.strip()
         ]
     except ValueError:
-        return peer
-
+        return None
     for candidate in reversed(forwarded_chain):
         if not any(candidate in network for network in trusted_networks):
             return str(candidate)
-    return peer
+    return None
+
+
+def _legacy_proxy_client(request: Request) -> str | None:
+    secret = settings.LEGACY_PROXY_SHARED_SECRET
+    if not secret:
+        return None
+    presented = request.headers.get(LEGACY_PROXY_AUTH_HEADER, "")
+    if not presented or not hmac.compare_digest(
+        presented.encode("utf-8"), secret.encode("utf-8")
+    ):
+        return None
+    client = _single_ip(request.headers.get(LEGACY_CLIENT_IP_HEADER))
+    return str(client) if client is not None else None
+
+
+def attribute_client(request: Request) -> ClientAttribution:
+    """Decide which client address a request is attributed to.
+
+    Forwarding headers count only when set by infrastructure we trust: the
+    edge proxy (peer inside TRUSTED_PROXY_CIDRS) or the legacy-host proxy
+    (authenticated by LEGACY_PROXY_SHARED_SECRET). Anything else a client
+    sends is ignored and the TCP peer is used.
+    """
+    peer = request.client.host if request.client else "unknown"
+    trusted_networks = settings.trusted_proxy_networks
+    peer_address = _single_ip(peer)
+    peer_trusted = bool(
+        peer_address is not None
+        and any(peer_address in network for network in trusted_networks)
+    )
+
+    client, source = peer, "peer"
+    if peer_trusted:
+        if settings.CLIENT_IP_HEADER:
+            edge_client = _single_ip(request.headers.get(settings.CLIENT_IP_HEADER))
+            if edge_client is not None:
+                client, source = str(edge_client), "edge-header"
+        else:
+            forwarded = _forwarded_for_client(request, trusted_networks)
+            if forwarded is not None:
+                client, source = forwarded, "forwarded-for"
+
+    legacy_client = _legacy_proxy_client(request)
+    if legacy_client is not None:
+        client, source = legacy_client, "legacy-proxy"
+
+    return ClientAttribution(client, source, peer, peer_trusted)
+
+
+def get_client_ip(request: Request) -> str:
+    return attribute_client(request).ip
+
+
+def rate_limit_subject(client_ip: str) -> str:
+    """Bucket identity for a client address.
+
+    IPv4-mapped IPv6 collapses to IPv4, and IPv6 groups by /64, the block a
+    single subscriber normally controls, so rotating addresses inside it does
+    not mint fresh buckets.
+    """
+    address = _single_ip(client_ip)
+    if address is None:
+        return client_ip
+    if address.version == 6 and address.ipv4_mapped is not None:
+        return str(address.ipv4_mapped)
+    if address.version == 6:
+        return str(ip_network(f"{address}/64", strict=False))
+    return str(address)
 
 
 def _client_fingerprint(client_ip: str) -> str:
@@ -98,7 +173,7 @@ def _hierarchical_rules(
     client_limit: int,
     global_limit: int,
 ) -> list[_LimitRule]:
-    fingerprint = _client_fingerprint(get_client_ip(request))
+    fingerprint = _client_fingerprint(rate_limit_subject(get_client_ip(request)))
     return [
         _LimitRule(
             f"{scope_prefix}-ip",
