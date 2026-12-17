@@ -4,12 +4,22 @@
 # configurable at runtime, so a variable change cannot point old clients elsewhere.
 {
 	admin off
+	# Error logs print the request URI and headers, which can carry unlisted
+	# report slugs. Keep startup and TLS messages, drop per-request errors.
+	log default {
+		exclude http.log.error
+	}
 	auto_https off
 	persist_config off
 	servers {
 		# No access log is configured: requests carry bearer tokens and
 		# unlisted report slugs, and neither may be written to logs.
+		# Render's edge reaches this container from a private address and
+		# appends the visitor to X-Forwarded-For. Strict mode reads that
+		# header from the right, so a client-supplied prefix cannot win.
 		trusted_proxies static private_ranges
+		trusted_proxies_strict
+		client_ip_headers X-Forwarded-For
 	}
 }
 
@@ -30,6 +40,12 @@
 	reverse_proxy https://sandbox.mikeslanger.com {
 		header_up Host sandbox.mikeslanger.com
 		header_up X-Agent-Sandbox-Legacy-Proxy 1
+		# Visitor address for per-client rate limits. The canonical service
+		# honours it only with the shared secret below, which is read from
+		# LEGACY_PROXY_SHARED_SECRET at request time; when that is unset the
+		# header is sent empty and ignored. Both replace any client copy.
+		header_up X-Agent-Sandbox-Client-IP {client_ip}
+		header_up X-Agent-Sandbox-Proxy-Auth {env.LEGACY_PROXY_SHARED_SECRET}
 		transport http {
 			tls_server_name sandbox.mikeslanger.com
 			dial_timeout 10s
