@@ -7,7 +7,7 @@
   "deploy": {
     "preDeployCommand": ["bash scripts/prepare-db.sh"],
     "startCommand": "bash scripts/serve.sh",
-    "healthcheckPath": "/readyz",
+    "healthcheckPath": "/healthz",
     "healthcheckTimeout": 180,
     "numReplicas": 1,
     "sleepApplication": false,

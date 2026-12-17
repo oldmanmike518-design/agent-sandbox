@@ -29,10 +29,10 @@ from app.core.middleware import (
     SecurityHeadersMiddleware,
     VerifierIncidentMiddleware,
 )
-from app.db.session import get_session
+from app.db.session import AsyncSessionLocal, get_session
 from app.services.auth import require_metrics_key
 from app.services.rate_limit import close_redis
-from app.services.readiness import check_readiness
+from app.services.readiness import check_readiness, wait_until_ready
 
 
 logger = logging.getLogger(__name__)
@@ -40,6 +40,15 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # Database readiness is checked once here, before the server accepts
+    # connections, instead of on every platform health probe: a probe that
+    # queries the database every few seconds keeps a scale-to-zero database
+    # awake around the clock. A failure aborts startup, so the deployment's
+    # health check never passes and the previous deployment keeps serving.
+    if settings.STARTUP_READINESS_TIMEOUT_SECONDS > 0:
+        await wait_until_ready(
+            AsyncSessionLocal, settings.STARTUP_READINESS_TIMEOUT_SECONDS
+        )
     yield
     await close_redis()
 
