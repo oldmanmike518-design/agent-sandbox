@@ -2,6 +2,8 @@
 
 Connect a Railway service to this repository at its root. The Dockerfile builds the image. The checked-in railway.json runs migrations and initializes the conformance agent once per deployment, then starts a single worker. Railway and Docker probe /healthz on the assigned port. Sleep is disabled. Keep a single replica in one region close to PostgreSQL. Process changes during a verification can invalidate observations.
 
+The production replica is capped at 0.5 GB of memory and 0.25 vCPU (set in the service's settings on 21 December 2026). Without a cap, a runaway process could use the plan's full allowance and push the shared workspace to its $10 hard limit, which stops every project in it. Observed use is about 130 MB, peaking near 300 MB. Raise the cap if verification runs become slow.
+
 ## Required configuration
 
 Use Railway-managed variables. Never commit a populated environment file.
@@ -11,7 +13,7 @@ Use Railway-managed variables. Never commit a populated environment file.
 - Set PUBLIC_BASE_URL to the public HTTPS origin without a trailing slash. Set ALLOWED_HOSTS to the actual serving hostnames and healthcheck.railway.app. Set CORS_ORIGINS to the browser origins needed by the deployment.
 - Preserve any required optional owner, tip, retention, limit and Redis settings.
 - Client attribution: Railway's edge overwrites X-Real-IP with the client address. Set CLIENT_IP_HEADER to x-real-ip and TRUSTED_PROXY_CIDRS to the private range the edge connects from. GET /v1/client-attribution shows how the caller is attributed, the edge address it arrived from and whether that peer is trusted; it consumes no quota. Confirm that spoofed X-Real-IP and X-Forwarded-For headers do not change the result, and that unrelated clients receive different bucket tags.
-- The legacy-host proxy sends the visitor address in X-Agent-Sandbox-Client-IP, authenticated by X-Agent-Sandbox-Proxy-Auth. Set the same LEGACY_PROXY_SHARED_SECRET on both services, or leave it unset on both; without it, legacy-host visitors share the proxy's address for limits.
+- LEGACY_PROXY_SHARED_SECRET was for the forwarding proxy that kept the old Render address working. That proxy and the Render service were retired on 21 December 2026, so it is no longer needed. The app still supports a proxy on a second host: it sends the visitor address in X-Agent-Sandbox-Client-IP, authenticated by X-Agent-Sandbox-Proxy-Auth with the same secret on both services.
 - Git deployments supply RAILWAY_GIT_COMMIT_SHA. For other builds set GIT_COMMIT to the actual build revision.
 
 ## Health checks
